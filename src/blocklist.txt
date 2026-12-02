@@ -5,11 +5,8 @@
 # Enthält die Werbeserver-Liste von Peter Lowe – https://pgl.yoyo.org/adservers/
 
 # ── Pfad-Regeln ──
-youtube.com/pagead/
-youtube.com/api/stats/ads
-youtube.com/ptracking
-youtube.com/get_midroll_
-youtube.com/youtubei/v1/log_event
+# Keine YouTube-Regeln: YouTube erkennt geblockte Werbe-Anfragen und sperrt dann
+# die Wiedergabe. Dort wird Werbung stattdessen übersprungen (adblock::PAGE_JS).
 google.com/pagead/
 synchrobox.adswizz.com/
 cdn.adswizz.com/

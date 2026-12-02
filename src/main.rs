@@ -316,10 +316,10 @@ fn make_tab_view(
     if adblock::enabled() {
         b = b.with_initialization_script(adblock::PAGE_JS);
     }
-    // Testmodus: melden, wenn YouTube gerade Werbung abspielt
+    // Testmodus: melden, wenn YouTube Werbung abspielt, sperrt oder das Video läuft
     if std::env::var_os("LEAF_DEBUG").is_some() {
         b = b.with_initialization_script(
-            r#"(function(){if(window.top!==window||!/youtube.com$/.test(location.hostname))return;var on=false;setInterval(function(){var a=!!document.querySelector('.html5-video-player.ad-showing');if(a!==on){on=a;window.ipc.postMessage('pruned:WERBUNG '+(a?'LAEUFT':'vorbei'));}},250);})();"#,
+            r#"(function(){if(window.top!==window||!/youtube.com$/.test(location.hostname))return;var on=false,blk=false,t=-1;var m=function(s){window.ipc.postMessage('pruned:'+s);};setInterval(function(){var a=!!document.querySelector('.html5-video-player.ad-showing');if(a!==on){on=a;m('WERBUNG '+(a?'LAEUFT':'vorbei'));}var e=!!document.querySelector('ytd-enforcement-message-view-model,.ytd-enforcement-message-view-model');if(e&&!blk){blk=true;m('SPERRE werbeblocker erkannt');}var v=document.querySelector('.html5-video-player:not(.ad-showing) video');if(v&&!v.paused&&v.currentTime>5&&t<0){t=v.currentTime;m('VIDEO laeuft muted='+v.muted+' rate='+v.playbackRate);}},250);})();"#,
         );
     }
     let b = b
@@ -1502,16 +1502,17 @@ mod tests {
         assert!(!adblock::is_blocked("https://www.youtube.com/watch?v=1"));
         assert!(!adblock::is_blocked("https://notdoubleclick.net/"));
         // Pfad-Regeln: nur Werbe-Pfade, nicht die ganze Seite
-        assert!(adblock::is_blocked(
-            "https://www.youtube.com/pagead/viewthroughconversion/1"
-        ));
-        assert!(adblock::is_blocked(
+        assert!(adblock::is_blocked("https://www.google.com/pagead/1p-user-list/1"));
+        assert!(!adblock::is_blocked("https://www.google.com/search?q=pagead"));
+        assert!(!adblock::is_blocked("https://notgoogle.com/pagead/x"));
+        // YouTube: nichts blocken (sonst Sperre der Wiedergabe), nur überspringen
+        assert!(!adblock::is_blocked(
             "https://www.youtube.com/api/stats/ads?ver=2"
         ));
-        assert!(!adblock::is_blocked(
-            "https://www.youtube.com/api/stats/watchtime"
-        ));
-        assert!(!adblock::is_blocked("https://notyoutube.com/pagead/x"));
+        assert!(adblock::is_youtube("https://www.youtube.com/watch?v=1"));
+        assert!(adblock::is_youtube("https://music.youtube.com/"));
+        assert!(!adblock::is_youtube("https://notyoutube.com/"));
+        assert!(!adblock::is_youtube("https://example.com/?u=youtube.com"));
         // SoundCloud-Audiowerbung läuft über AdsWizz
         assert!(adblock::is_blocked(
             "https://synchrobox.adswizz.com/register2.php"

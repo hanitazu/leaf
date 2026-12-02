@@ -116,8 +116,18 @@ pub fn attach(view: &WebView, proxy: EventLoopProxy<UserEvent>, id: u32) {
             crate::debug_log(&format!("adblock filters: {:?}", started.elapsed()));
             if any {
                 let _ = wv.add_WebResourceRequested(
-                    &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                    &WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
                         let Some(args) = args else { return Ok(()) };
+                        // YouTube sperrt die Wiedergabe, sobald Werbe-Anfragen scheitern –
+                        // dort nichts blocken, Werbung wird stattdessen übersprungen.
+                        if let Some(s) = sender {
+                            let mut src = PWSTR::null();
+                            if s.Source(&mut src).is_ok()
+                                && crate::adblock::is_youtube(&take_pwstr(src))
+                            {
+                                return Ok(());
+                            }
+                        }
                         let mut uri = PWSTR::null();
                         args.Request()?.Uri(&mut uri)?;
                         let uri = take_pwstr(uri);

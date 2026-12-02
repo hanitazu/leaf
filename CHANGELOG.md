@@ -1,5 +1,17 @@
 # Update-Log
 
+## 1.1.3
+
+### Behoben
+- **YouTube sperrte Videos** („Werbeblocker verstoßen gegen die YouTube-Nutzungsbedingungen“). YouTube merkte, dass Werbe-Anfragen geblockt bzw. Werbedaten entfernt wurden.
+  Jetzt blockt Leaf auf YouTube nichts mehr. Werbung wird stattdessen sofort stumm vorgespult und übersprungen, du siehst sie nur einen Augenblick.
+  Geprüft mit 5 beliebten Videos: Bei allen kam Werbung, alle wurden übersprungen (ca. 0,3 s sichtbar), keine Sperre. Das Video lief danach mit Ton und normaler Geschwindigkeit.
+- Nach übersprungener Werbung blieb das Video manchmal stumm oder lief zu schnell. Ton und Tempo werden jetzt zurückgesetzt.
+- Werbeblocker auf allen anderen Seiten (inkl. SoundCloud) unverändert.
+
+### Installation
+- `install.ps1 -AllUsers` (als Administrator) registriert Leaf systemweit. Auf manchen Windows-Versionen taucht Leaf erst dann unter „Standard-Apps“ auf.
+
 ## 1.1.2
 
 ### Schneller

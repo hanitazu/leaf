@@ -15,29 +15,33 @@ static LISTS: OnceLock<Lists> = OnceLock::new();
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
 /// Läuft in jeder Seite, bevor deren eigene Skripte starten (nur Hauptframe).
-/// - entfernt Werbe-Felder aus YouTube-/SoundCloud-Antworten, bevor der Player sie sieht
-/// - überspringt trotzdem auftauchende YouTube-Werbung (stumm, 16×, „Überspringen“ klicken)
+/// - entfernt Werbe-Felder aus SoundCloud-Antworten, bevor der Player sie sieht
+/// - YouTube: Werbung wird nicht entfernt (das erkennt YouTube und sperrt die
+///   Wiedergabe), sondern sofort stumm vorgespult und übersprungen
 /// - blendet übliche Werbeflächen aus
 pub const PAGE_JS: &str = r#"(function(){if(window.top!==window)return;
 var h=location.hostname,yt=/(^|\.)youtube\.com$/.test(h),sc=/(^|\.)soundcloud\.com$/.test(h);
-if(yt||sc){
- var KEYS=yt?['adPlacements','adSlots','playerAds','adBreakHeartbeatParams']:['audio_ads','ads'];
+if(sc){
+ var KEYS=['audio_ads','ads'];
  var told=0,prune=function(o,d){try{if(!o||typeof o!=='object'||d>3)return o;
   for(var i=0;i<KEYS.length;i++){if(KEYS[i] in o){delete o[KEYS[i]];if(!told){told=1;try{window.ipc.postMessage('pruned:'+KEYS[i]);}catch(e){}}}}
   if(o.playerResponse)prune(o.playerResponse,d+1);if(o.data)prune(o.data,d+1);
   if(Array.isArray(o))for(var j=0;j<o.length&&j<50;j++)prune(o[j],d+1);}catch(e){}return o;};
  var jp=JSON.parse;JSON.parse=function(){return prune(jp.apply(this,arguments),0);};
  var rj=Response.prototype.json;Response.prototype.json=function(){return rj.apply(this,arguments).then(function(o){return prune(o,0);});};
- if(yt){var ipr;try{Object.defineProperty(window,'ytInitialPlayerResponse',{configurable:true,get:function(){return ipr;},set:function(v){ipr=prune(v,0);}});}catch(e){}}
 }
 var css='ins.adsbygoogle,.adsbygoogle,[id^="google_ads_iframe"],[id^="div-gpt-ad"],.trc_related_container,.OUTBRAIN{display:none!important}';
 if(yt){
  css+='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-display-ad-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-player-legacy-desktop-watch-ads-renderer,#masthead-ad,#player-ads,.ytp-ad-overlay-container,.ytp-ad-overlay-slot,ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-reel-video-renderer:has(.ytd-ad-slot-renderer){display:none!important}';
+ var mine=null,wasMuted=false;
  setInterval(function(){
   var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,[class*="ytp-ad-skip"],[id^="skip-button"] button');if(b)b.click();
-  var p=document.querySelector('.html5-video-player.ad-showing,.html5-video-player.ad-interrupting');if(!p)return;
-  var v=p.querySelector('video');if(v){v.muted=true;v.playbackRate=16;if(isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;}
- },300);
+  var p=document.querySelector('.html5-video-player.ad-showing,.html5-video-player.ad-interrupting');
+  if(!p){if(mine){mine.muted=wasMuted;mine.playbackRate=1;mine=null;}return;}
+  var v=p.querySelector('video');if(!v)return;
+  if(mine!==v){mine=v;wasMuted=v.muted;}
+  v.muted=true;v.playbackRate=16;if(isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;
+ },250);
 }
 var s=document.createElement('style');s.textContent=css;
 (document.head||document.documentElement).appendChild(s);})();"#;
@@ -141,6 +145,14 @@ fn host_matches(host: &str, rule: &str) -> bool {
         || (host.len() > rule.len()
             && host.ends_with(rule)
             && host.as_bytes()[host.len() - rule.len() - 1] == b'.')
+}
+
+/// Seite auf YouTube? (dort wird nicht geblockt, nur übersprungen)
+pub fn is_youtube(url: &str) -> bool {
+    split(url).is_some_and(|(h, _)| {
+        let h = h.to_ascii_lowercase();
+        host_matches(&h, "youtube.com") || host_matches(&h, "youtube-nocookie.com")
+    })
 }
 
 pub fn is_blocked(url: &str) -> bool {
