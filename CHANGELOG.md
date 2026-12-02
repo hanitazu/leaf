@@ -1,5 +1,14 @@
 # Update-Log
 
+## 1.1.4
+
+### Verbessert
+- **YouTube-Werbung wird sofort übersprungen**: Leaf reagiert in dem Moment, in dem ein Werbe-Clip lädt, nicht erst beim nächsten Prüftakt. Das Werbebild ist ausgeblendet und stumm, solange der Clip vorgespult wird.
+  Geprüft mit 5 Videos: Bei 4 kam Werbung und wurde übersprungen, keine Sperre. Das Video lief danach mit Ton und normaler Geschwindigkeit.
+
+### Behoben
+- **Adresse blieb bei YouTube auf `youtube.com/`**, wenn man ein Video öffnete (YouTube lädt die Seite dabei nicht neu). Adressleiste, gespeicherte Tabs und Verlauf zeigen jetzt das richtige Video.
+
 ## 1.1.3
 
 ### Behoben

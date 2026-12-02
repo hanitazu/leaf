@@ -33,15 +33,21 @@ if(sc){
 var css='ins.adsbygoogle,.adsbygoogle,[id^="google_ads_iframe"],[id^="div-gpt-ad"],.trc_related_container,.OUTBRAIN{display:none!important}';
 if(yt){
  css+='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-display-ad-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-player-legacy-desktop-watch-ads-renderer,#masthead-ad,#player-ads,.ytp-ad-overlay-container,.ytp-ad-overlay-slot,ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-reel-video-renderer:has(.ytd-ad-slot-renderer){display:none!important}';
+ css+='.html5-video-player.ad-showing video,.html5-video-player.ad-interrupting video{opacity:0!important}';
  var mine=null,wasMuted=false;
- setInterval(function(){
+ var skip=function(){
   var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,[class*="ytp-ad-skip"],[id^="skip-button"] button');if(b)b.click();
   var p=document.querySelector('.html5-video-player.ad-showing,.html5-video-player.ad-interrupting');
   if(!p){if(mine){mine.muted=wasMuted;mine.playbackRate=1;mine=null;}return;}
   var v=p.querySelector('video');if(!v)return;
   if(mine!==v){mine=v;wasMuted=v.muted;}
-  v.muted=true;v.playbackRate=16;if(isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;
- },250);
+  v.muted=true;v.playbackRate=16;
+  // nur kurze Werbe-Clips ans Ende springen (bei eingebetteter Werbung wäre das das Video-Ende)
+  if(isFinite(v.duration)&&v.duration>0&&v.duration<180)v.currentTime=v.duration;
+ };
+ // sofort reagieren, sobald ein Clip lädt oder startet – nicht erst beim nächsten Takt
+ ['loadedmetadata','playing','durationchange'].forEach(function(e){document.addEventListener(e,function(){setTimeout(skip,0);},true);});
+ setInterval(skip,100);
 }
 var s=document.createElement('style');s.textContent=css;
 (document.head||document.documentElement).appendChild(s);})();"#;

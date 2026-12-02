@@ -1282,16 +1282,27 @@ impl Browser {
                 }
             }
             UserEvent::Nav(id) => {
-                #[cfg(windows)]
-                if let Some(v) = self
-                    .tabs
-                    .iter()
-                    .find(|t| t.id == id)
-                    .and_then(|t| t.view.as_ref())
-                {
-                    debug_log(&format!("tab {id} audio={}", win::status(v).2));
+                // Seiten wie YouTube wechseln die Adresse ohne neu zu laden –
+                // Adressleiste, Sitzung und Verlauf trotzdem nachziehen.
+                if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
+                    if let Some(v) = &t.view {
+                        #[cfg(windows)]
+                        debug_log(&format!("tab {id} audio={}", win::status(v).2));
+                        if let Ok(url) = v.url() {
+                            if !t.error
+                                && url.starts_with("http")
+                                && url != t.url
+                                && host_of(&url) == host_of(&t.url)
+                            {
+                                t.url = url;
+                                if !t.loading {
+                                    self.history.visit(&t.url);
+                                    self.history.set_title(&t.url, &t.title);
+                                }
+                            }
+                        }
+                    }
                 }
-                let _ = id;
                 self.sync();
             }
             UserEvent::NavError(id, msg) => {
