@@ -1,5 +1,14 @@
 # Update-Log
 
+## 1.1.5
+
+### Verbessert
+- **YouTube-Werbung wird in Sekundenbruchteilen übersprungen** – zusätzlich zum Vorspulen drückt Leaf den „Überspringen“-Button mit einem echten Mausklick, sobald er auftaucht.
+  Geprüft mit 5 Videos: alle 5 Werbungen nach 0,2–0,7 s weg, danach lief das Video mit Ton und normaler Geschwindigkeit.
+
+### Hinweis
+YouTube kann sofortiges Überspringen erkennen und dann die Wiedergabe sperren („Werbeblocker verstoßen …“). Eine Methode, die das sicher verhindert, gibt es nicht.
+
 ## 1.1.4
 
 ### Verbessert

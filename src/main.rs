@@ -179,6 +179,8 @@ struct Tab {
     suspended: bool,
     /// letzter Download/App-Start aus diesem Tab (dessen Navigation „scheitert“ technisch)
     dl_at: Option<Instant>,
+    /// letzter Klick auf „Werbung überspringen“
+    skip_at: Option<Instant>,
     /// Start der aktuellen Navigation (für die Ladezeit im Debug-Log)
     load_start: Option<Instant>,
 }
@@ -237,6 +239,7 @@ impl Tab {
             hidden_at: None,
             suspended: false,
             dl_at: None,
+            skip_at: None,
             load_start: None,
         }
     }
@@ -319,7 +322,7 @@ fn make_tab_view(
     // Testmodus: melden, wenn YouTube Werbung abspielt, sperrt oder das Video läuft
     if std::env::var_os("LEAF_DEBUG").is_some() {
         b = b.with_initialization_script(
-            r#"(function(){if(window.top!==window||!/youtube.com$/.test(location.hostname))return;var on=false,blk=false,t=-1;var m=function(s){window.ipc.postMessage('pruned:'+s);};setInterval(function(){var a=!!document.querySelector('.html5-video-player.ad-showing');if(a!==on){on=a;m('WERBUNG '+(a?'LAEUFT':'vorbei'));}var e=!!document.querySelector('ytd-enforcement-message-view-model,.ytd-enforcement-message-view-model');if(e&&!blk){blk=true;m('SPERRE werbeblocker erkannt');}var v=document.querySelector('.html5-video-player:not(.ad-showing) video');if(v&&!v.paused&&v.currentTime>5&&t<0){t=v.currentTime;m('VIDEO laeuft muted='+v.muted+' rate='+v.playbackRate);}},250);})();"#,
+            r#"(function(){if(window.top!==window||!/youtube.com$/.test(location.hostname))return;var on=false,blk=false,t=-1;var m=function(s){window.ipc.postMessage('pruned:'+s);};setInterval(function(){var a=!!document.querySelector('.html5-video-player.ad-showing');if(a!==on){on=a;m('WERBUNG '+(a?'LAEUFT':'vorbei'));}var e=!!document.querySelector('ytd-enforcement-message-view-model,.ytd-enforcement-message-view-model')||/Werbeblocker|ad blockers|Videowiedergabe ist blockiert/i.test(Array.prototype.map.call(document.querySelectorAll('#error-screen,.ytp-error,yt-playability-error-supported-renderers,tp-yt-paper-dialog'),function(x){return x.innerText;}).join(' '));if(e&&!blk){blk=true;m('SPERRE werbeblocker erkannt');}var v=document.querySelector('.html5-video-player:not(.ad-showing) video');if(v&&!v.paused&&v.currentTime>5&&t<0){t=v.currentTime;m('VIDEO laeuft muted='+v.muted+' rate='+v.playbackRate+' login='+!!document.querySelector('#avatar-btn,ytd-topbar-menu-button-renderer img#img'));}},250);})();"#,
         );
     }
     let b = b
@@ -1177,6 +1180,27 @@ impl Browser {
                     },
                     k if k.starts_with("color:") => {
                         self.set_color(id, &k[6..]);
+                        return true;
+                    }
+                    // YouTube: „Überspringen“ mit echtem Klick drücken – nur auf
+                    // YouTube, höchstens 1× pro Sekunde
+                    k if k.starts_with("skipad:") => {
+                        #[cfg(windows)]
+                        if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
+                            let due = t.skip_at.is_none_or(|at| at.elapsed() >= Duration::from_secs(1));
+                            if let (true, true, Some(v), Some((x, y))) = (
+                                due,
+                                adblock::enabled() && adblock::is_youtube(&t.url),
+                                t.view.as_ref(),
+                                k[7..].split_once(','),
+                            ) {
+                                if let (Ok(x), Ok(y)) = (x.parse::<i32>(), y.parse::<i32>()) {
+                                    t.skip_at = Some(Instant::now());
+                                    debug_log(&format!("tab {id} werbung entfernt: SKIP-KLICK {x},{y}"));
+                                    win::debug_click(v, x, y);
+                                }
+                            }
+                        }
                         return true;
                     }
                     k if k.starts_with("pruned:") => {

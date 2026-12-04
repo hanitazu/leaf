@@ -34,16 +34,23 @@ var css='ins.adsbygoogle,.adsbygoogle,[id^="google_ads_iframe"],[id^="div-gpt-ad
 if(yt){
  css+='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-display-ad-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-player-legacy-desktop-watch-ads-renderer,#masthead-ad,#player-ads,.ytp-ad-overlay-container,.ytp-ad-overlay-slot,ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-reel-video-renderer:has(.ytd-ad-slot-renderer){display:none!important}';
  css+='.html5-video-player.ad-showing video,.html5-video-player.ad-interrupting video{opacity:0!important}';
- var mine=null,wasMuted=false;
+ // Werbung sofort weg: stumm, unsichtbar, ans Ende springen (16×); erscheint
+ // „Überspringen“, klickt Leaf ihn zusätzlich mit einem echten Mausklick.
+ // Hinweis: YouTube kann das sofortige Überspringen erkennen und sperren.
+ var mine=null,wasMuted=false,lastClick=0;
  var skip=function(){
-  var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,[class*="ytp-ad-skip"],[id^="skip-button"] button');if(b)b.click();
   var p=document.querySelector('.html5-video-player.ad-showing,.html5-video-player.ad-interrupting');
   if(!p){if(mine){mine.muted=wasMuted;mine.playbackRate=1;mine=null;}return;}
-  var v=p.querySelector('video');if(!v)return;
-  if(mine!==v){mine=v;wasMuted=v.muted;}
-  v.muted=true;v.playbackRate=16;
-  // nur kurze Werbe-Clips ans Ende springen (bei eingebetteter Werbung wäre das das Video-Ende)
-  if(isFinite(v.duration)&&v.duration>0&&v.duration<180)v.currentTime=v.duration;
+  var v=p.querySelector('video');
+  if(v){if(mine!==v){mine=v;wasMuted=v.muted;}v.muted=true;v.playbackRate=16;
+   // nur kurze Werbe-Clips ans Ende springen (bei eingebetteter Werbung wäre das das Video-Ende)
+   if(isFinite(v.duration)&&v.duration>0&&v.duration<180)v.currentTime=v.duration;}
+  var b=p.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button,[id^="skip-button"] button');
+  if(!b||Date.now()-lastClick<1000)return;
+  var r=b.getBoundingClientRect(),cs=getComputedStyle(b);
+  if(r.width<2||r.height<2||cs.visibility==='hidden'||cs.display==='none'||+cs.opacity<0.5)return;
+  lastClick=Date.now();
+  try{window.ipc.postMessage('skipad:'+Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2));}catch(e){b.click();}
  };
  // sofort reagieren, sobald ein Clip lädt oder startet – nicht erst beim nächsten Takt
  ['loadedmetadata','playing','durationchange'].forEach(function(e){document.addEventListener(e,function(){setTimeout(skip,0);},true);});
