@@ -473,6 +473,26 @@ mod tests {
 }
 
 /// Nur Testmodus: ein Cookie setzen (z. B. „Cookies ablehnen“ für YouTube).
+/// Cookies und gespeicherte Daten (Local Storage, IndexedDB, Cache …) einer Seite
+/// samt üblicher Subdomains löschen – andere Seiten bleiben unberührt.
+pub fn clear_site_data(view: &WebView, site: &str) {
+    let Some(wv) = core(view) else { return };
+    for sub in ["", "www.", "m.", "music.", "accounts."] {
+        let origin = format!("https://{sub}{site}");
+        let params = format!(r#"{{"origin":"{origin}","storageTypes":"all"}}"#);
+        unsafe {
+            let _ = wv.CallDevToolsProtocolMethod(
+                w!("Storage.clearDataForOrigin"),
+                &windows::core::HSTRING::from(params),
+                &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, res| {
+                    crate::debug_log(&format!("daten geloescht {origin}: {hr:?} {}", res));
+                    Ok(())
+                })),
+            );
+        }
+    }
+}
+
 pub fn debug_set_cookie(view: &WebView, name: &str, value: &str, domain: &str) {
     let Some(mgr) = cookie_manager(view) else {
         return;

@@ -1758,6 +1758,10 @@ fn main() -> wry::Result<()> {
                 win::debug_set_cookie(&b.toolbar, parts[0], parts[1], parts[2]);
             }
         }
+        // LEAF_CLEAR_SITE="youtube.com": Cookies & gespeicherte Daten dieser Seite löschen
+        if let Ok(site) = std::env::var("LEAF_CLEAR_SITE") {
+            win::clear_site_data(&b.toolbar, &site);
+        }
     }
     b.restyle();
 
