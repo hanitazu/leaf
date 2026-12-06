@@ -1,5 +1,12 @@
 # Update-Log
 
+## 1.1.6
+
+### Behoben
+- **YouTube sperrte die Wiedergabe wieder** – das sofortige Vorspulen aus 1.1.4/1.1.5 erkennt YouTube. Leaf spult Werbung jetzt nicht mehr vor:
+  Sie läuft **stumm und unsichtbar**, und sobald „Überspringen“ erscheint (meist nach ~5 s), drückt Leaf ihn mit einem echten Mausklick. Werbung ohne Überspringen-Button läuft stumm bis zum Ende (meist 15–20 s).
+  Geprüft mit 3 Videos: zweimal nach 5–10 s übersprungen, einmal stumm bis zum Ende, danach Video mit Ton.
+
 ## 1.1.5
 
 ### Verbessert
