@@ -1,5 +1,13 @@
 # Update-Log
 
+## 1.1.7
+
+### Neu
+- **YouTube-Werbung wird wieder sofort übersprungen**: stumm und unsichtbar vorgespult, „Überspringen“ wird mit echtem Klick gedrückt. Im Test nach ca. 0,5 s weg.
+- **Automatische Hilfe gegen die YouTube-Sperre** („Werbeblocker verstoßen …“): Sobald die Sperrseite erscheint, löscht Leaf die Geräte-Kennung und gespeicherten Daten von YouTube und lädt das Video neu.
+  Du bleibst dabei angemeldet; Cookie-Banner-Entscheidung und Einstellungen (Design, Lautstärke) bleiben erhalten. Höchstens alle 10 Minuten, damit nichts in einer Schleife hängt.
+  Geprüft mit einer nachgestellten Sperre: Daten zurückgesetzt, Video neu geladen, Werbung übersprungen, Video lief mit Ton.
+
 ## 1.1.6
 
 ### Behoben

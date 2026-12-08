@@ -473,23 +473,81 @@ mod tests {
 }
 
 /// Nur Testmodus: ein Cookie setzen (z. B. „Cookies ablehnen“ für YouTube).
+/// Cookies, die beim Zurücksetzen erhalten bleiben: Anmeldung, Cookie-Banner-
+/// Entscheidung und Einstellungen (Design, Lautstärke …). Gelöscht werden u. a.
+/// die Geräte-Kennung (VISITOR_INFO1_LIVE) und alle gespeicherten Seitendaten.
+fn keep_cookie(name: &str) -> bool {
+    const KEEP: [&str; 9] = [
+        "SOCS", "CONSENT", "PREF", "SID", "HSID", "SSID", "APISID", "SAPISID", "LOGIN_INFO",
+    ];
+    KEEP.contains(&name)
+        || (name.starts_with("__Secure-") && (name.contains("PSID") || name.contains("PAPISID")))
+}
+
 /// Cookies und gespeicherte Daten (Local Storage, IndexedDB, Cache …) einer Seite
-/// samt üblicher Subdomains löschen – andere Seiten bleiben unberührt.
+/// samt üblicher Subdomains löschen – andere Seiten bleiben unberührt,
+/// ebenso die Cookies, die `keep_cookie` behält.
 pub fn clear_site_data(view: &WebView, site: &str) {
     let Some(wv) = core(view) else { return };
-    for sub in ["", "www.", "m.", "music.", "accounts."] {
-        let origin = format!("https://{sub}{site}");
-        let params = format!(r#"{{"origin":"{origin}","storageTypes":"all"}}"#);
-        unsafe {
-            let _ = wv.CallDevToolsProtocolMethod(
-                w!("Storage.clearDataForOrigin"),
-                &windows::core::HSTRING::from(params),
-                &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, res| {
-                    crate::debug_log(&format!("daten geloescht {origin}: {hr:?} {}", res));
-                    Ok(())
-                })),
-            );
+    let mgr = cookie_manager(view);
+    let url = windows::core::HSTRING::from(format!("https://www.{site}"));
+    let site = site.to_string();
+    let wv2 = wv.clone();
+    let mgr2 = mgr.clone();
+    // 1. zu behaltende Cookies merken, 2. löschen, 3. Cookies zurückspielen
+    let clear = move |kept: Vec<ICoreWebView2Cookie>| {
+        let subs = ["", "www.", "m.", "music.", "accounts."];
+        let kept = std::rc::Rc::new(kept);
+        for (i, sub) in subs.iter().enumerate() {
+            let origin = format!("https://{sub}{site}");
+            let params = format!(r#"{{"origin":"{origin}","storageTypes":"all"}}"#);
+            let (last, kept, mgr) = (i == subs.len() - 1, kept.clone(), mgr2.clone());
+            unsafe {
+                let _ = wv2.CallDevToolsProtocolMethod(
+                    w!("Storage.clearDataForOrigin"),
+                    &windows::core::HSTRING::from(params),
+                    &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, _| {
+                        crate::debug_log(&format!("daten geloescht {origin}: {hr:?}"));
+                        if last {
+                            if let Some(m) = &mgr {
+                                for c in kept.iter() {
+                                    let _ = m.AddOrUpdateCookie(c);
+                                }
+                                crate::debug_log(&format!("cookies behalten: {}", kept.len()));
+                            }
+                        }
+                        Ok(())
+                    })),
+                );
+            }
         }
+    };
+    let Some(mgr) = mgr else {
+        clear(Vec::new());
+        return;
+    };
+    let clear = std::cell::RefCell::new(Some(clear));
+    let handler = GetCookiesCompletedHandler::create(Box::new(move |_, list| unsafe {
+        let mut kept = Vec::new();
+        if let Some(list) = list {
+            let mut n = 0u32;
+            list.Count(&mut n)?;
+            for i in 0..n {
+                let c = list.GetValueAtIndex(i)?;
+                let mut name = PWSTR::null();
+                c.Name(&mut name)?;
+                if keep_cookie(&take_pwstr(name)) {
+                    kept.push(c);
+                }
+            }
+        }
+        if let Some(f) = clear.borrow_mut().take() {
+            f(kept);
+        }
+        Ok(())
+    }));
+    if unsafe { mgr.GetCookies(&url, &handler) }.is_err() {
+        crate::debug_log("cookies lesen fehlgeschlagen");
     }
 }
 

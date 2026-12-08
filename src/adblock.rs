@@ -34,16 +34,18 @@ var css='ins.adsbygoogle,.adsbygoogle,[id^="google_ads_iframe"],[id^="div-gpt-ad
 if(yt){
  css+='ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-promoted-sparkles-web-renderer,ytd-display-ad-renderer,ytd-companion-slot-renderer,ytd-action-companion-ad-renderer,ytd-banner-promo-renderer,ytd-statement-banner-renderer,ytd-player-legacy-desktop-watch-ads-renderer,#masthead-ad,#player-ads,.ytp-ad-overlay-container,.ytp-ad-overlay-slot,ytd-rich-item-renderer:has(ytd-ad-slot-renderer),ytd-reel-video-renderer:has(.ytd-ad-slot-renderer){display:none!important}';
  css+='.html5-video-player.ad-showing video,.html5-video-player.ad-interrupting video{opacity:0!important}';
- // Kein Vorspulen/Beschleunigen: YouTube erkennt das an der Laufzeit der Werbung
- // und sperrt dann die Wiedergabe (ausprobiert in 1.1.4 und 1.1.5). Werbung läuft
- // stumm und unsichtbar; sobald „Überspringen“ erscheint, klickt Leaf ihn mit
- // einem echten Mausklick.
+ // Werbung sofort weg: stumm, unsichtbar, ans Ende springen (16×); erscheint
+ // „Überspringen“, klickt Leaf ihn zusätzlich mit einem echten Mausklick.
+ // YouTube erkennt das manchmal und zeigt die Sperrseite – dann setzt Leaf die
+ // YouTube-Daten zurück und meldet wieder an (siehe „ytblock“ unten).
  var mine=null,wasMuted=false,lastClick=0;
  var skip=function(){
   var p=document.querySelector('.html5-video-player.ad-showing,.html5-video-player.ad-interrupting');
-  if(!p){if(mine){mine.muted=wasMuted;mine=null;}return;}
+  if(!p){if(mine){mine.muted=wasMuted;mine.playbackRate=1;mine=null;}return;}
   var v=p.querySelector('video');
-  if(v){if(mine!==v){mine=v;wasMuted=v.muted;}v.muted=true;}
+  if(v){if(mine!==v){mine=v;wasMuted=v.muted;}v.muted=true;v.playbackRate=16;
+   // nur kurze Werbe-Clips ans Ende springen (bei eingebetteter Werbung wäre das das Video-Ende)
+   if(isFinite(v.duration)&&v.duration>0&&v.duration<180)v.currentTime=v.duration;}
   var b=p.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button,[id^="skip-button"] button');
   if(!b||Date.now()-lastClick<1000)return;
   var r=b.getBoundingClientRect(),cs=getComputedStyle(b);
@@ -54,6 +56,11 @@ if(yt){
  // sofort reagieren, sobald ein Clip lädt oder startet – nicht erst beim nächsten Takt
  ['loadedmetadata','playing','durationchange'].forEach(function(e){document.addEventListener(e,function(){setTimeout(skip,0);},true);});
  setInterval(skip,100);
+ // Sperrseite „Werbeblocker verstoßen …“ erkannt → Leaf setzt YouTube zurück
+ var told=false;setInterval(function(){if(told)return;
+  var t=Array.prototype.map.call(document.querySelectorAll('ytd-enforcement-message-view-model,#error-screen,.ytp-error,yt-playability-error-supported-renderers'),function(x){return x.innerText||'';}).join(' ');
+  if(/Werbeblocker versto|Ad blockers violate|ad blockers are not allowed|Videowiedergabe ist blockiert/i.test(t)){told=true;try{window.ipc.postMessage('ytblock');}catch(e){}}
+ },1000);
 }
 var s=document.createElement('style');s.textContent=css;
 (document.head||document.documentElement).appendChild(s);})();"#;
