@@ -1,5 +1,13 @@
 # Update-Log
 
+## 1.1.9
+
+### Neu
+- **Täglicher YouTube-Reset gegen die Werbeblocker-Sperre.** Beim ersten Start jeden Tag löscht Leaf die YouTube-Cookies und gespeicherten YouTube-Daten, bevor YouTube lädt. Du bleibst angemeldet; Cookie-Banner-Entscheidung und Einstellungen bleiben erhalten.
+  Läuft Leaf über Nacht, passiert das, sobald gerade kein YouTube-Tab offen ist. So wird nichts unterbrochen.
+  Das ist derselbe Schritt, der die Sperre bisher von Hand aufgehoben hat.
+  Geprüft: Reset in 0,2 s, danach lädt das Video, Werbung wird übersprungen und das Video läuft mit Ton. Beim zweiten Start am selben Tag passiert kein Reset.
+
 ## 1.1.8
 
 ### Geändert

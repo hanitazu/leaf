@@ -113,6 +113,8 @@ pub enum UserEvent {
     Zoom(u32, f64),
     /// Prozess abgestürzt: (Tab, war es der Browser-Prozess?)
     Crashed(u32, bool),
+    /// YouTube-Daten des Tages gelöscht – offene YouTube-Tabs neu laden
+    YtResetDone,
 }
 
 struct Download {
@@ -800,6 +802,7 @@ impl Browser {
         if self.ticks.is_multiple_of(10) {
             self.save_cookies();
         }
+        self.daily_yt_reset(false);
     }
 
     /// Für die Leiste: null = noch nie etwas geladen, sonst aktiver bzw. letzter Download
@@ -911,6 +914,38 @@ impl Browser {
 
     /// Tab-Sitzung speichern – wird nach jedem Ereignis aufgerufen, schreibt aber
     /// nur, wenn sich wirklich etwas geändert hat (überlebt so auch Abstürze).
+    /// Einmal pro Tag YouTube-Cookies (außer Anmeldung) und gespeicherte Daten
+    /// löschen – hebt die Werbeblocker-Sperre von YouTube auf. Beim Start sofort,
+    /// sonst erst, wenn gerade kein YouTube-Tab offen ist (nichts unterbrechen).
+    fn daily_yt_reset(&mut self, startup: bool) {
+        let today = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() / 86_400)
+            .unwrap_or(0)
+            .to_string();
+        let mark = self.dir.join("youtube-reset.txt");
+        if std::fs::read_to_string(&mark).is_ok_and(|s| s.trim() == today) {
+            return;
+        }
+        if !startup
+            && self
+                .tabs
+                .iter()
+                .any(|t| t.view.is_some() && adblock::is_youtube(&t.url))
+        {
+            return;
+        }
+        let _ = std::fs::write(&mark, &today);
+        debug_log("youtube-reset startet");
+        #[cfg(windows)]
+        {
+            let p = self.proxy.clone();
+            win::clear_site_data(&self.toolbar, "youtube.com", move || {
+                let _ = p.send_event(UserEvent::YtResetDone);
+            });
+        }
+    }
+
     fn persist(&mut self) {
         let open: Vec<&Tab> = self.tabs.iter().filter(|t| !t.url.is_empty()).collect();
         let active_id = self.cur().map(|t| t.id);
@@ -1440,6 +1475,22 @@ impl Browser {
                 self.sync();
             }
             UserEvent::CookiesSaved => {}
+            UserEvent::YtResetDone => {
+                debug_log("youtube-reset fertig");
+                // YouTube-Tabs komplett neu aufbauen (wie ein frischer Start):
+                // ein Tab, der schon während des Löschens lud, bleibt sonst leer
+                for t in &mut self.tabs {
+                    if t.view.is_some() && adblock::is_youtube(&t.url) {
+                        t.view = None;
+                        t.suspended = false;
+                    }
+                }
+                let a = self.active;
+                if a < self.tabs.len() && self.tabs[a].view.is_none() && !self.tabs[a].url.is_empty() {
+                    self.create_view(a);
+                    self.layout();
+                }
+            }
             UserEvent::External(id) => {
                 if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
                     t.dl_at = Some(Instant::now());
@@ -1760,9 +1811,11 @@ fn main() -> wry::Result<()> {
         }
         // LEAF_CLEAR_SITE="youtube.com": Cookies & gespeicherte Daten dieser Seite löschen
         if let Ok(site) = std::env::var("LEAF_CLEAR_SITE") {
-            win::clear_site_data(&b.toolbar, &site);
+            win::clear_site_data(&b.toolbar, &site, || {});
         }
     }
+    // vor dem ersten Tab: tägliches Zurücksetzen der YouTube-Daten
+    b.daily_yt_reset(true);
     b.restyle();
 
     // Sitzung wiederherstellen – Tabs werden erst beim Anklicken geladen.

@@ -487,7 +487,8 @@ fn keep_cookie(name: &str) -> bool {
 /// Cookies und gespeicherte Daten (Local Storage, IndexedDB, Cache …) einer Seite
 /// samt üblicher Subdomains löschen – andere Seiten bleiben unberührt,
 /// ebenso die Cookies, die `keep_cookie` behält.
-pub fn clear_site_data(view: &WebView, site: &str) {
+pub fn clear_site_data(view: &WebView, site: &str, done: impl Fn() + 'static) {
+    let done: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(done);
     let Some(wv) = core(view) else { return };
     let mgr = cookie_manager(view);
     let url = windows::core::HSTRING::from(format!("https://www.{site}"));
@@ -501,7 +502,7 @@ pub fn clear_site_data(view: &WebView, site: &str) {
         for (i, sub) in subs.iter().enumerate() {
             let origin = format!("https://{sub}{site}");
             let params = format!(r#"{{"origin":"{origin}","storageTypes":"all"}}"#);
-            let (last, kept, mgr) = (i == subs.len() - 1, kept.clone(), mgr2.clone());
+            let (last, kept, mgr, done) = (i == subs.len() - 1, kept.clone(), mgr2.clone(), done.clone());
             unsafe {
                 let _ = wv2.CallDevToolsProtocolMethod(
                     w!("Storage.clearDataForOrigin"),
@@ -515,6 +516,7 @@ pub fn clear_site_data(view: &WebView, site: &str) {
                                 }
                                 crate::debug_log(&format!("cookies behalten: {}", kept.len()));
                             }
+                            done();
                         }
                         Ok(())
                     })),

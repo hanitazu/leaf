@@ -17,7 +17,7 @@ Die meisten Browser schleppen Shopping-Assistenten, Sync, News-Feeds und Dutzend
 ## Funktionen
 
 - **Liquid-Glass-Design** – dunkel, grün, minimalistisch; die Oberfläche zeigt deinen Desktop-Hintergrund unscharf durch
-- **Werbe- & Tracker-Blocker** mit über 3 600 Werbeservern – SoundCloud-Werbung wird blockiert, YouTube-Werbung sofort übersprungen, erweiterbar über eine eigene Liste
+- **Werbe- & Tracker-Blocker** mit über 3 600 Werbeservern – SoundCloud-Werbung wird blockiert, YouTube-Werbung stumm und unsichtbar übersprungen, YouTube-Daten werden täglich zurückgesetzt (Anmeldung bleibt), erweiterbar über eine eigene Liste
 - **Tabs** in der Farbe der jeweiligen Website, mit Favicons, per Ziehen sortierbar, Ton-Anzeige & Stummschalten
 - **Musik & Videos laufen im Hintergrund weiter**, Tabs laden beim Zurückwechseln nicht neu
 - **Seitengröße** per Regler oben rechts (oder Strg+Mausrad) – wird pro Website gemerkt
