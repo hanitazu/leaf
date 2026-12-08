@@ -113,13 +113,7 @@ pub enum UserEvent {
     Zoom(u32, f64),
     /// Prozess abgestürzt: (Tab, war es der Browser-Prozess?)
     Crashed(u32, bool),
-    /// YouTube-Daten wurden zurückgesetzt → Video neu laden (Anmeldung bleibt)
-    YtReload(u32, String),
 }
-
-/// Letzter automatischer YouTube-Reset (Unix-Sekunden) – höchstens alle 10 min,
-/// damit eine hartnäckige Sperre keine Endlosschleife auslöst.
-static YT_RESET_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 struct Download {
     dl: u32,
@@ -329,12 +323,6 @@ fn make_tab_view(
     if std::env::var_os("LEAF_DEBUG").is_some() {
         b = b.with_initialization_script(
             r#"(function(){if(window.top!==window||!/youtube.com$/.test(location.hostname))return;var on=false,blk=false,t=-1;var m=function(s){window.ipc.postMessage('pruned:'+s);};setInterval(function(){var a=!!document.querySelector('.html5-video-player.ad-showing');if(a!==on){on=a;m('WERBUNG '+(a?'LAEUFT':'vorbei'));}var e=!!document.querySelector('ytd-enforcement-message-view-model,.ytd-enforcement-message-view-model')||/Werbeblocker|ad blockers|Videowiedergabe ist blockiert/i.test(Array.prototype.map.call(document.querySelectorAll('#error-screen,.ytp-error,yt-playability-error-supported-renderers,tp-yt-paper-dialog'),function(x){return x.innerText;}).join(' '));if(e&&!blk){blk=true;m('SPERRE werbeblocker erkannt');}var v=document.querySelector('.html5-video-player:not(.ad-showing) video');if(v&&!v.paused&&v.currentTime>5&&t<0){t=v.currentTime;m('VIDEO laeuft muted='+v.muted+' rate='+v.playbackRate+' login='+!!document.querySelector('#avatar-btn,ytd-topbar-menu-button-renderer img#img'));}},250);})();"#,
-        );
-    }
-    // Testmodus: YouTube-Sperre vortäuschen, um den automatischen Reset zu prüfen
-    if std::env::var_os("LEAF_DEBUG").is_some() && std::env::var_os("LEAF_FAKE_YTBLOCK").is_some() {
-        b = b.with_initialization_script(
-            r#"(function(){if(window.top!==window||!/youtube.com$/.test(location.hostname)||sessionStorage.leafFaked)return;setTimeout(function(){sessionStorage.leafFaked=1;window.ipc.postMessage('ytblock');},8000);})();"#,
         );
     }
     let b = b
@@ -1194,33 +1182,6 @@ impl Browser {
                         self.set_color(id, &k[6..]);
                         return true;
                     }
-                    // YouTube zeigt die Werbeblocker-Sperre: YouTube-Daten löschen,
-                    // Geräte-Kennung und Seitendaten löschen (Anmeldung bleibt), Video neu laden
-                    "ytblock" => {
-                        #[cfg(windows)]
-                        if let Some(t) = self.tabs.iter().find(|t| t.id == id) {
-                            let now = std::time::SystemTime::now()
-                                .duration_since(std::time::UNIX_EPOCH)
-                                .map(|d| d.as_secs())
-                                .unwrap_or(0);
-                            let last = YT_RESET_AT.load(Ordering::Relaxed);
-                            if let (true, true, Some(v)) = (
-                                adblock::is_youtube(&t.url),
-                                now.saturating_sub(last) >= 600,
-                                t.view.as_ref(),
-                            ) {
-                                YT_RESET_AT.store(now, Ordering::Relaxed);
-                                debug_log(&format!("tab {id} werbung entfernt: SPERRE -> youtube zuruecksetzen"));
-                                win::clear_site_data(v, "youtube.com");
-                                let (p, next) = (self.proxy.clone(), t.url.clone());
-                                std::thread::spawn(move || {
-                                    std::thread::sleep(Duration::from_millis(1500));
-                                    let _ = p.send_event(UserEvent::YtReload(id, next));
-                                });
-                            }
-                        }
-                        return true;
-                    }
                     // YouTube: „Überspringen“ mit echtem Klick drücken – nur auf
                     // YouTube, höchstens 1× pro Sekunde
                     k if k.starts_with("skipad:") => {
@@ -1455,11 +1416,6 @@ impl Browser {
                         store::save_settings(&self.dir, &self.settings);
                     }
                     self.sync();
-                }
-            }
-            UserEvent::YtReload(id, next) => {
-                if let Some(v) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) {
-                    let _ = v.load_url(&next);
                 }
             }
             UserEvent::Crashed(id, browser) => {

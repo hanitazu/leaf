@@ -1,5 +1,12 @@
 # Update-Log
 
+## 1.1.8
+
+### Geändert
+- **YouTube: sicheres Überspringen statt sofort.** Das sofortige Vorspulen (1.1.4, 1.1.5, 1.1.7) erkennt YouTube und sperrt dann das **Konto**. Der automatische Reset aus 1.1.7 hilft dagegen nicht: Google meldet einen sofort wieder an. Deshalb ist er entfernt.
+  Werbung läuft jetzt stumm und unsichtbar, und „Überspringen“ wird nach etwa 5 s mit echtem Klick gedrückt. Werbung ohne diesen Button läuft stumm bis zum Ende.
+  Geprüft mit 3 Videos: alle nach 5–10 s übersprungen, danach Video mit Ton.
+
 ## 1.1.7
 
 ### Neu
