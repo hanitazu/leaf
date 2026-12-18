@@ -1,5 +1,12 @@
 # Update-Log
 
+## 1.1.10
+
+### Geändert
+- **YouTube-Werbung wird wieder sofort übersprungen**: stumm und unsichtbar ans Ende gespult, „Überspringen“ mit echtem Klick.
+  Geprüft mit 3 Videos: alle Werbungen nach 0,4–0,7 s weg, danach Video mit Ton und normalem Tempo.
+  YouTube kann das erkennen und die Wiedergabe sperren. Dagegen setzt Leaf die YouTube-Daten jeden Tag zurück (seit 1.1.9).
+
 ## 1.1.9
 
 ### Neu
